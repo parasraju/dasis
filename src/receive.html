@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2ecfb">
+  <link rel="icon" href="/logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="/logo.png">
+  <title>Shared files · Dasis</title>
+  <style>
+    :root {
+      color-scheme: light;
+      background: #f2ecfb;
+      color: #2e2548;
+      font: 1rem/1.45 ui-rounded, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 0; min-height: 100vh; }
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+    }
+    body::before { background: #f2ecfb url('/background.jpg') center / cover no-repeat; }
+    @media (orientation: portrait) { body::before { background-position: 74% center; } }
+    body::after {
+      background: radial-gradient(ellipse at 52% 18%, #ffffffb0, transparent 60%);
+      animation: glow 8s ease-in-out 2 alternate;
+    }
+    main {
+      width: min(100% - 32px, 34rem);
+      margin-inline: auto;
+      padding-block: clamp(44px, 13vh, 115px) 48px;
+      animation: arrive .48s cubic-bezier(.22, .8, .35, 1) both;
+    }
+    header { display: grid; justify-items: center; gap: 15px; margin-bottom: 24px; }
+    .mark {
+      width: 58px;
+      height: 58px;
+      border-radius: 17px;
+      box-shadow: 0 10px 26px #7860b02b, 0 0 28px #fffb;
+    }
+    h1 { margin: 0; font-size: clamp(1.8rem, 8vw, 2.65rem); line-height: 1.12; letter-spacing: -.045em; }
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 7px;
+      border: 1px solid #fff;
+      border-radius: 24px;
+      background: #fffffff0;
+      box-shadow: 0 15px 45px #67539222, 0 0 25px #ffffff9e;
+    }
+    li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px; }
+    li + li { border-top: 1px solid #eee7f7; }
+    li div { min-width: 0; overflow-wrap: anywhere; }
+    small { display: block; color: #675a7d; margin-top: 2px; }
+    a {
+      flex: none;
+      display: grid;
+      place-items: center;
+      min-height: 44px;
+      padding: 8px clamp(10px, 3vw, 16px);
+      border: 1px solid #7899cd;
+      border-radius: 999px;
+      background: linear-gradient(#f5faff, #b3d4ff 50%, #daefff);
+      box-shadow: inset 0 1px 0 #fff, 0 2px 5px #4e6d9a25;
+      color: #1f385c;
+      font-size: .9rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background .16s ease, transform .16s ease;
+    }
+    @media (hover: hover) { a:hover { background: linear-gradient(#ecf6ff, #9bc5ff 50%, #d3ebff); } }
+    a:active { transform: scale(.96); }
+    a:focus-visible { outline: 2px solid #684397; outline-offset: 2px; }
+    @keyframes arrive { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes glow { from { opacity: .27; } to { opacity: .8; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      a:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img class="mark" src="/logo.png" alt="">
+      <h1>Shared files</h1>
+    </header>
+    <ul><!--FILES--></ul>
+  </main>
+</body>
+</html>

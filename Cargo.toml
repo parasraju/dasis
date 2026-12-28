@@ -1,0 +1,20 @@
+[package]
+name = "dasis"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+if-addrs = "0.15"
+mime_guess = "2"
+native-windows-gui = { version = "1.0", default-features = false, features = ["clipboard", "combobox", "high-dpi", "image-decoder", "listbox"] }
+qrcode = { version = "0.14", default-features = false }
+tokio = { version = "1", features = ["fs", "net", "rt", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["io"] }
+uuid = { version = "1", features = ["v4"] }
+winapi = { version = "0.3", features = ["commdlg", "wingdi", "winuser"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
