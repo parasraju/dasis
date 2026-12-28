@@ -1,0 +1,33 @@
+name: Windows release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check version
+        shell: pwsh
+        run: |
+          $package = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0]
+          if ($env:GITHUB_REF_NAME -ne "v$($package.version)") {
+            throw "Release tag must match the version in Cargo.toml"
+          }
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Publish executable and checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $hash = (Get-FileHash target/release/dasis.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  dasis.exe" | Set-Content SHA256SUMS.txt -Encoding ascii
+          gh release create $env:GITHUB_REF_NAME --verify-tag --title "Dasis $env:GITHUB_REF_NAME for Windows x64" --notes-file .github/release-notes.md target/release/dasis.exe SHA256SUMS.txt
