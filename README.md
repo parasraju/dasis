@@ -2,7 +2,7 @@
   <img src="assets/logo.png" width="76" height="76" alt="">
   <h1>Dasis</h1>
   <p>Send files from your Windows PC to your iPhone over Wi-Fi.</p>
-  <p><a href="#share-a-file">Share a file</a> · <a href="#build-dasis">Build Dasis</a> · <a href="#troubleshoot-a-connection">Troubleshoot a connection</a></p>
+  <p><a href="https://github.com/parasraju/dasis/releases/latest/download/dasis.exe">Download for Windows x64</a> · <a href="#share-a-file">Share a file</a> · <a href="#build-dasis">Build Dasis</a> · <a href="#troubleshoot-a-connection">Troubleshoot a connection</a></p>
   <img src="assets/desktop.png" width="552" alt="Dasis on Windows with a drop area and buttons to add files and start sharing">
   <img src="assets/phone.png" width="192" alt="The mobile download page with three sample files and a Download button for each file">
 </div>
