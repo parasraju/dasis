@@ -3,93 +3,141 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f2ecfb">
+  <meta name="theme-color" content="#99aeaf">
   <link rel="icon" href="/logo.png" type="image/png">
   <link rel="apple-touch-icon" href="/logo.png">
   <title>Shared files · Dasis</title>
   <style>
     :root {
-      color-scheme: light;
-      background: #f2ecfb;
-      color: #2e2548;
-      font: 1rem/1.45 ui-rounded, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color-scheme: dark;
+      background: #99aeaf;
+      color: #f6f8f7;
+      font: 1rem/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --mint: #45f99c;
+      --ink: #101412;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; min-width: 0; min-height: 100vh; }
-    body::before, body::after {
-      content: '';
+    body { margin: 0; }
+    body::before {
+      content: "";
       position: fixed;
       inset: 0;
       z-index: -1;
-      pointer-events: none;
-    }
-    body::before { background: #f2ecfb url('/background.jpg') center / cover no-repeat; }
-    @media (orientation: portrait) { body::before { background-position: 74% center; } }
-    body::after {
-      background: radial-gradient(ellipse at 52% 18%, #ffffffb0, transparent 60%);
-      animation: glow 8s ease-in-out 2 alternate;
+      background: url("/background.jpg") 77% center / cover no-repeat;
     }
     main {
-      width: min(100% - 32px, 34rem);
+      width: min(100% - 32px, 32rem);
       margin-inline: auto;
-      padding-block: clamp(44px, 13vh, 115px) 48px;
-      animation: arrive .48s cubic-bezier(.22, .8, .35, 1) both;
+      padding-block: clamp(20px, 7vh, 84px) 54px;
+      animation: arrive .4s ease-out;
     }
-    header { display: grid; justify-items: center; gap: 15px; margin-bottom: 24px; }
-    .mark {
-      width: 58px;
-      height: 58px;
-      border-radius: 17px;
-      box-shadow: 0 10px 26px #7860b02b, 0 0 28px #fffb;
+    .mascot {
+      display: block;
+      position: relative;
+      width: clamp(110px, 23vh, 190px);
+      margin: 0 auto 10px;
+      filter: drop-shadow(0 10px 9px #253e3a33);
+      animation: float 2.8s ease-in-out 2;
     }
-    h1 { margin: 0; font-size: clamp(1.8rem, 8vw, 2.65rem); line-height: 1.12; letter-spacing: -.045em; }
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 7px;
-      border: 1px solid #fff;
-      border-radius: 24px;
-      background: #fffffff0;
-      box-shadow: 0 15px 45px #67539222, 0 0 25px #ffffff9e;
+    article { filter: drop-shadow(0 14px 18px #0d211e4d); }
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      padding-right: 10px;
+      background: linear-gradient(#1a1c1c,#1a1c1c) left bottom / 90% 1rem no-repeat;
     }
-    li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px; }
-    li + li { border-top: 1px solid #eee7f7; }
-    li div { min-width: 0; overflow-wrap: anywhere; }
-    small { display: block; color: #675a7d; margin-top: 2px; }
-    a {
-      flex: none;
-      display: grid;
-      place-items: center;
-      min-height: 44px;
-      padding: 8px clamp(10px, 3vw, 16px);
-      border: 1px solid #7899cd;
-      border-radius: 999px;
-      background: linear-gradient(#f5faff, #b3d4ff 50%, #daefff);
-      box-shadow: inset 0 1px 0 #fff, 0 2px 5px #4e6d9a25;
-      color: #1f385c;
-      font-size: .9rem;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+      flex: 1;
+      border-radius: 30px 0 0;
+      padding: 15px 0 15px 20px;
+      background: #1a1c1c;
       font-weight: 700;
-      text-decoration: none;
-      transition: background .16s ease, transform .16s ease;
+      font-size: 1.45rem;
+      letter-spacing: -.05em;
     }
-    @media (hover: hover) { a:hover { background: linear-gradient(#ecf6ff, #9bc5ff 50%, #d3ebff); } }
-    a:active { transform: scale(.96); }
-    a:focus-visible { outline: 2px solid #684397; outline-offset: 2px; }
-    @keyframes arrive { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
-    @keyframes glow { from { opacity: .27; } to { opacity: .8; } }
+    .brand svg { position: absolute; left: calc(100% - 1px); height: 100%; width: 68px; }
+    .count {
+      padding: .8rem 1.25rem .8rem 4.5rem;
+      border-radius: 0 24px 0 0;
+      background: var(--mint);
+      color: var(--ink);
+      font-size: .875rem;
+      font-weight: 650;
+    }
+    section {
+      position: relative;
+      border-top: 1px solid #454946;
+      border-radius: 24px 18px 30px 30px;
+      background: linear-gradient(#1a1c1c, #101212);
+      padding: 20px 20px 10px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.15rem; letter-spacing: -.035em; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; }
+    li + li { border-top: 1px solid #343837; }
+    li div { min-width: 0; overflow-wrap: anywhere; }
+    strong { font-weight: 500; font-size: .96rem; }
+    small { display: block; color: #b0bab6; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    a {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 99px;
+      background: var(--mint);
+      color: var(--ink);
+      font-size: .865rem;
+      font-weight: 650;
+      text-decoration: none;
+      transition: background .16s, transform .16s, box-shadow .16s;
+    }
+    a::before {
+      content: "";
+      width: 16px;
+      height: 16px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101412' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5'/%3E%3C/svg%3E");
+      transition: transform .16s;
+    }
+    @media (hover: hover) {
+      a:hover { transform: translateY(-2px); background: #96ffcd; box-shadow: 0 4px 18px #45f99c30; }
+      a:hover::before { transform: translateY(2px); }
+    }
+    a:active { transform: scale(.95); background: #35dc88; }
+    a:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    @media (max-width: 23rem) {
+      section { padding-inline: 14px; }
+      a::before { display: none; }
+      a { padding-inline: 10px; }
+    }
+    @keyframes float { 50% { transform: translateY(-8px) rotate(2deg); } }
+    @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; }
-      a:active { transform: none; }
+      *, *::before { animation: none !important; transition: none !important; transform: none !important; }
     }
   </style>
 </head>
 <body>
   <main>
-    <header>
-      <img class="mark" src="/logo.png" alt="">
-      <h1>Shared files</h1>
-    </header>
-    <ul><!--FILES--></ul>
+    <img class="mascot" src="/mascot.png" alt="" style="aspect-ratio:1">
+    <article>
+      <header>
+        <div class="brand">
+          <img src="/logo.png" width="32" height="32" alt="">Dasis
+          <svg viewBox="0 0 68 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0C40 0 26 64 68 64H0Z" fill="#1a1c1c"/></svg>
+        </div>
+        <span class="count"><!--COUNT--></span>
+      </header>
+      <section>
+        <h1>Shared files</h1>
+        <ul><!--FILES--></ul>
+      </section>
+    </article>
   </main>
 </body>
 </html>

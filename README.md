@@ -41,3 +41,9 @@ Launch `target\release\dasis.exe`. You can move the executable to another folder
 - **Safari can't open the link.** Check that both devices are on the same network. Some guest networks block connections between devices.
 - **Your PC has a VPN or multiple adapters.** Stop sharing, choose your Wi-Fi IPv4 address under **Local address**, then start sharing again.
 - **The link worked earlier.** Start a new session in Dasis and scan its new QR code.
+
+## UI assets
+
+The desktop app embeds the PNG assets at build time. After editing `assets/panel.svg`, export it as a transparent 1600 × 1000 PNG named `panel.png`. Keep the field outlines aligned with the 800 × 500 layout in `src/desktop.rs`. Export `assets/icon.svg` as `logo.png` at 192 × 192.
+
+The Windows controls adapt the [shadcn/ui](https://ui.shadcn.com/) Select, Input and Button designs to Rust with native keyboard and clipboard support. See the [MIT license](licenses/shadcn.txt).

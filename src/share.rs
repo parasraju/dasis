@@ -60,12 +60,11 @@ impl Session {
             .route(&format!("{route}/file/{{id}}"), get(download))
             .route(
                 "/logo.png",
-                get(|| async {
-                    (
-                        [(header::CONTENT_TYPE, "image/png")],
-                        include_bytes!("../assets/logo.png").as_slice(),
-                    )
-                }),
+                get(|| png(include_bytes!("../assets/logo.png"))),
+            )
+            .route(
+                "/mascot.png",
+                get(|| png(include_bytes!("../assets/mascot.png"))),
             )
             .route(
                 "/background.jpg",
@@ -124,6 +123,10 @@ struct Files {
     entries: Vec<SharedFile>,
 }
 
+async fn png(bytes: &'static [u8]) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "image/png")], bytes)
+}
+
 async fn index(State(files): State<Arc<Files>>) -> impl IntoResponse {
     let mut rows = String::new();
     for (id, file) in files.entries.iter().enumerate() {
@@ -135,7 +138,11 @@ async fn index(State(files): State<Arc<Files>>) -> impl IntoResponse {
             "<li><div><strong>{name}</strong><small>{size}</small></div><a href=\"{href}\" aria-label=\"Download {name}\">Download</a></li>"
         );
     }
-    let page = include_str!("receive.html").replace("<!--FILES-->", &rows);
+    let count = files.entries.len();
+    let count = format!("{count} {}", if count == 1 { "file" } else { "files" });
+    let page = include_str!("receive.html")
+        .replace("<!--COUNT-->", &count)
+        .replace("<!--FILES-->", &rows);
     (
         [
             (header::CACHE_CONTROL, "no-store"),
@@ -246,11 +253,13 @@ mod tests {
 
         let (headers, page) = request(address, &route)?;
         assert!(headers.starts_with("HTTP/1.1 200"));
-        assert!(
-            String::from_utf8(page)
-                .unwrap()
-                .contains("café &amp; photo.bin")
-        );
+        let page = String::from_utf8(page).unwrap();
+        assert!(page.contains("café &amp; photo.bin"));
+        assert!(page.contains("1 file"));
+        assert!(page.contains("/mascot.png"));
+        let (headers, image) = request(address, "/mascot.png")?;
+        assert!(headers.contains("content-type: image/png"));
+        assert!(image.starts_with(b"\x89PNG"));
 
         let (headers, body) = request(address, &format!("{route}/file/0"))?;
         assert!(headers.contains("filename*=UTF-8''caf%C3%A9%20%26%20photo.bin"));
