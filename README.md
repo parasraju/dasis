@@ -2,6 +2,7 @@
   <img src="assets/logo.png" width="76" height="76" alt="">
   <h1>Dasis</h1>
   <p>Send files from your Windows PC to your iPhone over Wi-Fi.</p>
+  <p><a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/parasraju/dasis"></a></p>
   <p><a href="https://github.com/parasraju/dasis/releases/latest/download/dasis.exe">Download for Windows x64</a> · <a href="#share-a-file">Share a file</a> · <a href="#build-dasis">Build Dasis</a> · <a href="#troubleshoot-a-connection">Troubleshoot a connection</a></p>
   <img src="assets/desktop.png" width="552" alt="Dasis on Windows with a drop area and buttons to add files and start sharing">
   <img src="assets/phone.png" width="192" alt="The mobile download page with three sample files and a Download button for each file">
@@ -47,3 +48,7 @@ Launch `target\release\dasis.exe`. You can move the executable to another folder
 The desktop app embeds the PNG assets at build time. After editing `assets/panel.svg`, export it as a transparent 1600 × 1000 PNG named `panel.png`. Keep the field outlines aligned with the 800 × 500 layout in `src/desktop.rs`. Export `assets/icon.svg` as `logo.png` at 192 × 192.
 
 The Windows controls adapt the [shadcn/ui](https://ui.shadcn.com/) Select, Input and Button designs to Rust with native keyboard and clipboard support. See the [MIT license](licenses/shadcn.txt).
+
+## License
+
+The Dasis software is licensed under the [MIT License](LICENSE). Third-party notices remain in the `licenses/` directory.
