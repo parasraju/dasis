@@ -14,6 +14,15 @@
 
 Dasis runs on Windows 11 and uses your phone's browser. Connect both devices to the same trusted Wi-Fi network. You don't need an account or a phone app.
 
+## What's new in v0.2.0
+
+- **Two-way sharing:** send files from your phone to your PC, including receive-only sessions.
+- **File priorities:** set High, Medium or Low to control download and upload order.
+- **Refined Windows UI:** mascot icon, sharper high-DPI rendering, compact neutral controls, static drop zone and a clean title bar.
+- **Cleaner QR:** scan the code directly over the artwork, without a white panel.
+
+[Read the full v0.2.0 release notes](https://github.com/parasraju/dasis/releases/tag/v0.2.0).
+
 ## PC to phone
 
 1. Open `dasis.exe`. Drop files into the window or click **Add files**.
