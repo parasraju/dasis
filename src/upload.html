@@ -1,0 +1,145 @@
+<div class="upload" aria-labelledby="upload-title">
+  <h2 id="upload-title">Send to PC</h2>
+  <p id="upload-help">Choose files and set their priority. High goes first; equal priorities keep your selection order. Keep this page open while sending.</p>
+  <noscript><p>Enable JavaScript to send files to the PC.</p></noscript>
+  <div id="upload-controls" hidden>
+    <input id="upload-picker" type="file" multiple aria-label="Choose files to send to PC" aria-describedby="upload-help">
+    <ul id="upload-queue" aria-label="Upload order"></ul>
+    <footer>
+      <button type="button" class="send" id="upload-send" disabled>Send files</button>
+      <small id="upload-status" role="status">Up to 512 MiB per file.</small>
+    </footer>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const picker = document.getElementById('upload-picker');
+  const list = document.getElementById('upload-queue');
+  const send = document.getElementById('upload-send');
+  const status = document.getElementById('upload-status');
+  const priorities = ['High', 'Medium', 'Low'];
+  const MiB = 1024 * 1024;
+  let queue = [];
+  let busy = false;
+
+  function ordered() {
+    return [...queue].sort((a, b) => a.select.selectedIndex - b.select.selectedIndex || a.index - b.index);
+  }
+  function row(file, index) {
+    const li = document.createElement('li');
+    const info = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = file.name;
+    const state = document.createElement('small');
+    state.textContent = 'Queued';
+    const progress = document.createElement('progress');
+    progress.max = 100;
+    progress.hidden = true;
+    progress.setAttribute('aria-label', 'Upload progress for ' + file.name);
+    info.append(name, state, progress);
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Priority for ' + file.name);
+    for (const label of priorities) select.add(new Option(label, label.toLowerCase()));
+    select.value = 'medium';
+    select.addEventListener('change', () => {
+      for (const entry of ordered()) list.append(entry.li);
+      select.focus();
+    });
+    li.append(info, select);
+    return { file, index, li, state, progress, select, sent: false };
+  }
+
+  picker.addEventListener('change', () => {
+    if (busy || !picker.files.length) return;
+    const files = Array.from(picker.files);
+    queue = [];
+    list.replaceChildren();
+    send.disabled = true;
+    send.textContent = 'Send files';
+    if (files.length > 100 || files.reduce((n, f) => n + f.size, 0) > 2048 * MiB) {
+      status.textContent = 'Choose fewer files: a session accepts up to 100 files and 2 GiB total.';
+    } else if (files.some(f => f.size > 512 * MiB)) {
+      status.textContent = 'A selected file exceeds 512 MiB. Choose smaller files.';
+    } else {
+      queue = files.map(row);
+      list.append(...queue.map(item => item.li));
+      status.textContent = 'Ready to send.';
+      send.disabled = false;
+    }
+    // Keep File objects in the queue and allow picking the same files again.
+    picker.value = '';
+  });
+
+  const connectionLost = 'Connection lost. Check the PC before retrying.';
+  function upload(item) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const base = location.pathname.replace(/\/$/, '');
+      if (!item.file.name || item.file.name === '.' || item.file.name === '..') {
+        return reject(new Error('Choose a file with a valid name.'));
+      }
+      xhr.open('POST', base + '/upload/' + encodeURIComponent(item.file.name));
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.setRequestHeader('X-Dasis-Priority', item.select.value);
+      xhr.upload.onprogress = event => {
+        if (event.lengthComputable && event.total) {
+          item.progress.value = Math.round(100 * event.loaded / event.total);
+          if (item.progress.value === 100) item.state.textContent = 'Waiting for the PC…';
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status === 201) return resolve();
+        const messages = {
+          400: 'The PC rejected the file. Check its name and try again.',
+          403: 'The PC refused this page. Open the link from its QR code.',
+          404: 'Session ended or receiving is off. Scan a new QR code.',
+          408: 'Transfer timed out. Check the PC before retrying.',
+          409: 'The PC could not save this file. Check the receiving folder.',
+          413: 'The file is too large or the session limit was reached. Try a smaller file or a new session.',
+          429: 'The PC is receiving another file. Wait, then retry.',
+          500: 'The PC could not save the file. Check its storage and receiving folder.',
+          507: 'There is not enough space on the PC.'
+        };
+        reject(new Error(messages[xhr.status] || 'The PC could not receive the file (HTTP ' + xhr.status + ').'));
+      };
+      xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error(connectionLost));
+      xhr.send(item.file);
+    });
+  }
+
+  send.addEventListener('click', async () => {
+    if (busy || !queue.some(item => !item.sent)) return;
+    busy = true;
+    picker.disabled = send.disabled = true;
+    for (const item of queue) item.select.disabled = true;
+    try {
+      for (const item of ordered().filter(entry => !entry.sent)) {
+        item.state.textContent = 'Sending…';
+        status.textContent = 'Sending ' + item.file.name;
+        item.progress.removeAttribute('value');
+        item.progress.hidden = false;
+        try {
+          await upload(item);
+          item.sent = true;
+          item.state.textContent = 'Received by PC';
+        } catch (error) {
+          item.state.textContent = error.message;
+          status.textContent = 'Queue paused. Check the file above, then retry or choose a new batch.';
+          send.textContent = 'Retry remaining';
+          return;
+        } finally {
+          item.progress.hidden = true;
+        }
+      }
+      status.textContent = 'All files received by the PC.';
+    } finally {
+      busy = false;
+      picker.disabled = false;
+      send.disabled = queue.every(item => item.sent);
+      for (const item of queue) item.select.disabled = item.sent;
+    }
+  });
+  document.getElementById('upload-controls').hidden = false;
+})();
+</script>
