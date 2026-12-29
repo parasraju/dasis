@@ -1,0 +1,26 @@
+name: Windows CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test mobile transfer queue
+        run: node --test tests/mobile-queue.test.cjs
+      - name: Select stable Rust
+        run: rustup default stable
+      - name: Test on Windows
+        run: cargo test --locked
+      - name: Build the Windows application
+        run: cargo build --locked

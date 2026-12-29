@@ -240,6 +240,9 @@ pub(super) fn paint_window(
     for button in [
         &ui.add,
         &ui.remove,
+        &ui.priority,
+        &ui.uploads,
+        &ui.inbox,
         &ui.toggle,
         &ui.refresh,
         &ui.copy,
@@ -426,6 +429,23 @@ pub(super) fn color([red, green, blue]: [u8; 3]) -> u32 {
 }
 
 const QR_TIMER_ID: u32 = 0xDA52;
+const INBOX_TIMER_ID: u32 = 0xDA55;
+
+pub fn inbox_timer_handle(window: &nwg::Window) -> Option<nwg::ControlHandle> {
+    window.handle.hwnd().map(|hwnd| nwg::ControlHandle::Timer(hwnd, INBOX_TIMER_ID))
+}
+
+pub fn start_inbox_timer(window: &nwg::Window) {
+    if let Some(hwnd) = window.handle.hwnd() {
+        unsafe { SetTimer(hwnd, INBOX_TIMER_ID as usize, 750, None) };
+    }
+}
+
+pub fn stop_inbox_timer(window: &nwg::Window) {
+    if let Some(hwnd) = window.handle.hwnd() {
+        unsafe { KillTimer(hwnd, INBOX_TIMER_ID as usize) };
+    }
+}
 
 pub fn qr_timer_handle(window: &nwg::Window) -> Option<nwg::ControlHandle> {
     window

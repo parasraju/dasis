@@ -110,6 +110,33 @@
     }
     a:active { transform: scale(.95); background: #35dc88; }
     a:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    #downloads:empty::after {
+      content: "No files shared from the PC.";
+      display: block; padding-block: 8px; color: #b0bab6; font-size: .875rem;
+    }
+    #download-next:not([hidden]) { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    #download-next small { min-width: 0; overflow-wrap: anywhere; }
+    #download-next button {
+      flex: none; min-height: 44px; padding-inline: 12px; border: 1px solid #616965;
+      border-radius: 99px; background: #242927; color: inherit; font: inherit; font-size: .865rem;
+    }
+    #download-next button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+    .upload { border-top: 1px solid #343837; margin-top: 8px; padding-block: 16px 8px; }
+    .upload h2 { margin: 0; font-size: 1.15rem; letter-spacing: -.035em; }
+    .upload p { margin: 4px 0 12px; color: #b0bab6; font-size: .875rem; }
+    .upload input[type=file] { display: block; max-width: 100%; font: inherit; font-size: .875rem; }
+    .upload button, .upload select, .upload input::file-selector-button {
+      min-height: 44px; border: 1px solid #616965; border-radius: 99px;
+      padding-inline: 12px; background: #242927; color: #f6f8f7; font: inherit;
+    }
+    .upload input::file-selector-button { margin-right: 8px; }
+    .upload .send { background: var(--mint); color: var(--ink); border: 0; font-weight: 650; }
+    .upload :disabled { opacity: .6; }
+    .upload :focus-visible { outline: 3px solid white; outline-offset: 2px; }
+    .upload progress { display: block; max-width: 100%; height: 6px; accent-color: var(--mint); }
+    .upload [hidden] { display: none; }
+    .upload footer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; }
+    .upload footer small { flex: 1 1 10rem; }
     @media (max-width: 23rem) {
       section { padding-inline: 14px; }
       a::before { display: none; }
@@ -135,9 +162,37 @@
       </header>
       <section>
         <h1>Shared files</h1>
-        <ul><!--FILES--></ul>
+        <div id="download-next" hidden><button type="button">Download next</button><small role="status"></small></div>
+        <ul id="downloads"><!--FILES--></ul>
+        <!--UPLOAD-->
       </section>
     </article>
   </main>
+  <script>
+  (() => {
+    const links = Array.from(document.querySelectorAll('#downloads a'));
+    if (links.length < 2) return;
+    const control = document.getElementById('download-next');
+    const button = control.querySelector('button');
+    const status = control.querySelector('small');
+    const requested = new Set();
+    const next = () => links.find(link => !requested.has(link));
+    function update() {
+      const link = next();
+      button.disabled = !link;
+      status.textContent = link
+        ? 'Next: ' + link.closest('li').querySelector('strong').textContent
+        : 'All downloads requested. Tap any file to try again.';
+    }
+    for (const link of links) link.addEventListener('click', () => {
+      requested.add(link);
+      update();
+    });
+    // Keep the native attachment link tied to a real tap, including on iOS.
+    button.addEventListener('click', () => next()?.click());
+    update();
+    control.hidden = false;
+  })();
+  </script>
 </body>
 </html>

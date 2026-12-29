@@ -83,6 +83,7 @@ name = "dasis"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "http-body-util",
  "if-addrs",
  "mime_guess",
  "native-windows-gui",

@@ -1,7 +1,9 @@
 use std::{
     cell::{Cell, RefCell},
+    env, io,
     net::{IpAddr, Ipv4Addr, UdpSocket},
-    path::PathBuf,
+    path::{Path, PathBuf},
+    process::Command,
     rc::Rc,
     time::Instant,
 };
@@ -36,6 +38,12 @@ struct Desktop {
     list: nwg::ListBox<String>,
     add: nwg::Button,
     remove: nwg::Button,
+    priority: nwg::Button,
+    uploads: nwg::Button,
+    inbox: nwg::Button,
+    allow_uploads: Cell<bool>,
+    received: Cell<usize>,
+    last_inbox: RefCell<Option<PathBuf>>,
     network: nwg::ComboBox<String>,
     refresh: nwg::Button,
     toggle: nwg::Button,
@@ -173,6 +181,23 @@ impl Desktop {
             .position((190, 256))
             .size((108, 46))
             .build(&mut ui.remove)?;
+        nwg::Button::builder()
+            .parent(&ui.window)
+            .text("Priority: Medium")
+            .position((314, 325))
+            .size((152, 29))
+            .build(&mut ui.priority)?;
+        nwg::Button::builder()
+            .parent(&ui.window)
+            .text("Phone uploads: Off")
+            .position((535, 381))
+            .size((220, 34))
+            .build(&mut ui.uploads)?;
+        nwg::Button::builder()
+            .parent(&ui.window)
+            .position((535, 421))
+            .size((220, 34))
+            .build(&mut ui.inbox)?;
         nwg::ComboBox::builder()
             .parent(&ui.window)
             .position((61, 362))
@@ -246,9 +271,43 @@ impl Desktop {
                 }
             }
             nwg::Event::OnButtonClick if handle == self.remove.handle => {
-                if let Some(index) = self.list.selection() {
+                if let Some(index) = self.selected_file() {
                     self.files.borrow_mut().remove(index);
-                    self.update_files();
+                    self.update_files(None);
+                }
+            }
+            nwg::Event::OnButtonClick
+                if handle == self.priority.handle && self.session.borrow().is_none() =>
+            {
+                if let Some(index) = self.selected_file() {
+                    {
+                        let mut files = self.files.borrow_mut();
+                        files[index].priority = files[index].priority.cycle();
+                    }
+                    self.update_files(Some(index));
+                }
+            }
+            nwg::Event::OnButtonClick if handle == self.uploads.handle => {
+                if self.session.borrow().is_none() {
+                    let allow = !self.allow_uploads.get();
+                    self.allow_uploads.set(allow);
+                    self.status.set_text(if allow {
+                        "Anyone with the active link can send files to this PC."
+                    } else {
+                        IDLE
+                    });
+                    self.update_controls();
+                }
+            }
+            nwg::Event::OnButtonClick if handle == self.inbox.handle => {
+                if let Some(path) = self.last_inbox.borrow().as_deref() {
+                    if open_folder(path).is_err() {
+                        nwg::modal_info_message(
+                            &self.window,
+                            "Received files",
+                            &path.display().to_string(),
+                        );
+                    }
                 }
             }
             nwg::Event::OnButtonClick if handle == self.refresh.handle => self.refresh_network(),
@@ -267,6 +326,9 @@ impl Desktop {
             }
             nwg::Event::OnTimerTick if Some(handle) == native::qr_timer_handle(&self.window) => {
                 self.animate_qr()
+            }
+            nwg::Event::OnTimerTick if Some(handle) == native::inbox_timer_handle(&self.window) => {
+                self.refresh_received_count();
             }
             _ => {}
         }
@@ -307,6 +369,7 @@ impl Desktop {
     }
 
     fn add_files(&self, paths: impl Iterator<Item = PathBuf>) {
+        let selected = self.selected_file();
         let mut files = self.files.borrow_mut();
         let mut skipped = 0;
         for path in paths {
@@ -319,20 +382,36 @@ impl Desktop {
             }
         }
         drop(files);
-        self.update_files();
+        self.update_files(selected);
         if skipped > 0 {
             self.status.set_text("Some files couldn’t be opened.");
         }
     }
 
-    fn update_files(&self) {
-        let rows = self
-            .files
-            .borrow()
-            .iter()
-            .map(|file| format!("{}   ({})", file.name, format_size(file.size)))
+    fn selected_file(&self) -> Option<usize> {
+        let row = self.list.selection()?;
+        file_order(&self.files.borrow()).get(row).copied()
+    }
+
+    fn update_files(&self, select_file: Option<usize>) {
+        let files = self.files.borrow();
+        let order = file_order(&files);
+        let selected_row = order.iter().position(|index| Some(*index) == select_file);
+        let rows = order
+            .into_iter()
+            .map(|index| {
+                let file = &files[index];
+                format!(
+                    "[{}]  {}   ({})",
+                    file.priority.label(),
+                    file.name,
+                    format_size(file.size)
+                )
+            })
             .collect();
+        drop(files);
         self.list.set_collection(rows);
+        self.list.set_selection(selected_row);
         if self.network.selection().is_some() {
             self.status.set_text(IDLE);
         }
@@ -341,9 +420,23 @@ impl Desktop {
 
     fn update_controls(&self) {
         let active = self.session.borrow().is_some();
+        let selected = self.selected_file();
         self.add.set_enabled(!active);
-        self.remove
-            .set_enabled(!active && self.list.selection().is_some());
+        self.remove.set_enabled(!active && selected.is_some());
+        self.priority.set_visible(!active && selected.is_some());
+        if let Some(index) = selected {
+            self.priority.set_text(&format!(
+                "Priority: {}",
+                self.files.borrow()[index].priority.label()
+            ));
+        }
+        self.uploads.set_text(if self.allow_uploads.get() {
+            "Phone uploads: On"
+        } else {
+            "Phone uploads: Off"
+        });
+        self.uploads.set_enabled(!active);
+        self.inbox.set_visible(self.last_inbox.borrow().is_some());
         self.network.set_visible(!active);
         self.refresh.set_visible(!active);
         self.network_label.set_text(if active {
@@ -360,12 +453,19 @@ impl Desktop {
             if count == 1 { "file" } else { "files" }
         ));
         self.empty.set_visible(count == 0);
+        self.empty.set_enabled(!active);
+        self.empty.set_text(if active {
+            "Receiving from your phone"
+        } else {
+            "Drop files here or click to browse"
+        });
         self.list.set_visible(count != 0);
         self.qr.set_visible(self.qr_ready.get());
         self.link.set_visible(active);
         self.copy.set_visible(active);
-        self.toggle
-            .set_enabled(active || (count != 0 && self.network.selection().is_some()));
+        self.toggle.set_enabled(
+            active || can_start(self.network.selection().is_some(), count, self.allow_uploads.get()),
+        );
     }
 
     fn start(&self) {
@@ -376,7 +476,17 @@ impl Desktop {
         else {
             return;
         };
-        match Session::start(ip, self.files.borrow().clone()) {
+        let receive_root = if self.allow_uploads.get() {
+            let Some(root) = receive_root() else {
+                self.status
+                    .set_text("Can't find your Windows user folder. Phone uploads were not started.");
+                return;
+            };
+            Some(root)
+        } else {
+            None
+        };
+        match Session::start(ip, self.files.borrow().clone(), receive_root.clone()) {
             Ok(session) => {
                 let side =
                     QR_SIDE * native::client_size(&self.window).0 as usize / WINDOW_WIDTH as usize;
@@ -389,11 +499,19 @@ impl Desktop {
                     .is_ok();
                 self.qr_ready.set(qr_ready);
                 self.status.set_text(if qr_ready {
-                    "Scan the QR code with your iPhone camera."
+                    "Scan the QR code with your phone camera."
                 } else {
-                    "Copy the link to your iPhone."
+                    "Copy the link to your phone."
                 });
                 self.link.set_text(&session.url);
+                if let (Some(root), Some(dir)) = (receive_root, session.receive_dir()) {
+                    // Rust's canonical path has a verbatim prefix on Windows.
+                    // Give Explorer the ordinary path to the same session folder.
+                    let path = dir.file_name().map_or_else(|| dir.to_owned(), |name| root.join(name));
+                    self.last_inbox.replace(Some(path));
+                    self.show_received_count(0);
+                    native::start_inbox_timer(&self.window);
+                }
                 self.session.replace(Some(session));
                 self.toggle.set_text("Stop sharing");
                 if qr_ready && native::motion_allowed() && native::start_qr_timer(&self.window) {
@@ -411,6 +529,11 @@ impl Desktop {
     fn stop(&self) {
         drop(self.session.take());
         native::stop_qr_timer(&self.window);
+        native::stop_inbox_timer(&self.window);
+        self.allow_uploads.set(false);
+        if self.last_inbox.borrow().is_some() {
+            self.inbox.set_text("Open last received folder");
+        }
         self.qr_reveal.set(None);
         self.qr.set_position(QR_X, QR_Y);
         self.qr_ready.set(false);
@@ -419,6 +542,21 @@ impl Desktop {
         self.toggle.set_text("Start sharing");
         self.status.set_text("Sharing stopped.");
         self.update_controls();
+    }
+
+    fn refresh_received_count(&self) {
+        let active = self.session.borrow();
+        if let Some(session) = active.as_ref() {
+            let count = session.received_count();
+            if session.receive_dir().is_some() && count != self.received.get() {
+                self.show_received_count(count);
+            }
+        }
+    }
+
+    fn show_received_count(&self, count: usize) {
+        self.received.set(count);
+        self.inbox.set_text(&format!("Open received folder ({count})"));
     }
 
     fn animate_qr(&self) {
@@ -433,6 +571,37 @@ impl Desktop {
             self.qr_reveal.set(None);
         }
     }
+}
+
+// Stable sort: files with the same priority keep their original insertion order.
+// Keep the underlying vec untouched, so a visual row can always map back to its file.
+fn file_order(files: &[SharedFile]) -> Vec<usize> {
+    let mut order: Vec<_> = (0..files.len()).collect();
+    order.sort_by_key(|&index| files[index].priority.rank());
+    order
+}
+
+fn can_start(has_network: bool, outgoing_count: usize, allow_uploads: bool) -> bool {
+    has_network && (outgoing_count != 0 || allow_uploads)
+}
+
+fn receive_root() -> Option<PathBuf> {
+    let home = PathBuf::from(env::var_os("USERPROFILE")?);
+    home.is_absolute().then(|| home.join("Dasis Received"))
+}
+
+// Launch only the Windows file manager, and only for an explicit folder click.
+// Never launch an upload, even if its name looks like a program or shortcut.
+fn open_folder(path: &Path) -> io::Result<()> {
+    let windows = env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .filter(|folder| folder.is_absolute())
+        .ok_or(io::ErrorKind::NotFound)?;
+    if !path.is_absolute() || !path.is_dir() {
+        return Err(io::ErrorKind::NotFound.into());
+    }
+    Command::new(windows.join("explorer.exe")).arg(path).spawn()?;
+    Ok(())
 }
 
 fn load_bitmap(bytes: &[u8], (width, height): (u32, u32)) -> Result<nwg::Bitmap, nwg::NwgError> {
@@ -470,4 +639,33 @@ fn qr_bitmap(url: &str, side: usize) -> Result<nwg::Bitmap, Box<dyn std::error::
         }
     }
     Ok(nwg::Bitmap::from_bin(&bmp)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::share::Priority;
+
+    #[test]
+    fn receive_only_requires_network_and_explicit_opt_in() {
+        assert!(!can_start(true, 0, false));
+        assert!(!can_start(false, 0, true));
+        assert!(!can_start(false, 1, true));
+        assert!(can_start(true, 0, true));
+        assert!(can_start(true, 1, false));
+    }
+
+    #[test]
+    fn changing_priority_keeps_visual_rows_mapped_to_original_files() {
+        let file = SharedFile::new(env::current_exe().unwrap()).unwrap();
+        let mut files = vec![file; 4];
+        files[0].priority = Priority::Low;
+        files[2].priority = Priority::High;
+        assert_eq!(file_order(&files), [2, 1, 3, 0]);
+        // Row 2 is the fourth file, not the third. Moving it to High puts it
+        // after the earlier High file; neither file loses its identity.
+        let selected = file_order(&files)[2];
+        files[selected].priority = files[selected].priority.cycle();
+        assert_eq!(file_order(&files), [2, 3, 1, 0]);
+    }
 }
