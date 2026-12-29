@@ -9,14 +9,15 @@ use std::{
 };
 
 use native_windows_gui as nwg;
-use qrcode::{Color, QrCode};
+use qrcode::QrCode;
 
 use crate::share::{Session, SharedFile, format_size};
 
 mod fields;
 mod native;
+mod paint;
 
-const IDLE: &str = "Connect both devices to the same Wi-Fi.";
+const IDLE: &str = "Same Wi-Fi? Add files or enable Receive from phone.";
 const WINDOW_WIDTH: i32 = 800;
 const QR_X: i32 = 535;
 const QR_Y: i32 = 140;
@@ -25,6 +26,8 @@ const QR_SIDE: usize = 220;
 #[derive(Default)]
 struct Desktop {
     window: nwg::Window,
+    minimize: nwg::Button,
+    close: nwg::Button,
     heading_font: nwg::Font,
     medium: nwg::Font,
     heading: nwg::Label,
@@ -48,6 +51,7 @@ struct Desktop {
     refresh: nwg::Button,
     toggle: nwg::Button,
     qr: nwg::ImageFrame,
+    qr_code: Rc<RefCell<Option<QrCode>>>,
     qr_ready: Cell<bool>,
     link: nwg::TextInput,
     copy: nwg::Button,
@@ -58,6 +62,7 @@ struct Desktop {
 }
 
 pub fn run() -> Result<(), nwg::NwgError> {
+    native::enable_dpi_awareness();
     nwg::init()?;
     let mut body_font = nwg::Font::default();
     nwg::Font::builder()
@@ -79,7 +84,7 @@ pub fn run() -> Result<(), nwg::NwgError> {
             app.on_event(event, data, handle);
         }
     });
-    app.window.set_visible(true);
+    native::show_normal(&app.window);
     nwg::dispatch_thread_events();
     nwg::unbind_event_handler(&handler);
     for handler in theme {
@@ -95,19 +100,35 @@ impl Desktop {
             .title("Dasis")
             .size((WINDOW_WIDTH, 500))
             .center(true)
-            .flags(nwg::WindowFlags::WINDOW | nwg::WindowFlags::MINIMIZE_BOX)
+            .flags(
+                nwg::WindowFlags::POPUP
+                    | nwg::WindowFlags::SYS_MENU
+                    | nwg::WindowFlags::MINIMIZE_BOX,
+            )
             .accept_files(true)
             .build(&mut ui.window)?;
 
+        // Keep native, keyboard-accessible actions without a separate Windows title bar.
+        for (button, title, x) in [
+            (&mut ui.minimize, "Minimize", 724),
+            (&mut ui.close, "Close", 760),
+        ] {
+            nwg::Button::builder()
+                .parent(&ui.window)
+                .text(title)
+                .position((x, 6))
+                .size((28, 28))
+                .build(button)?;
+        }
         let (width, _) = native::client_size(&ui.window);
-        let logo_side = 34 * width / WINDOW_WIDTH as u32;
+        let logo_side = (42 * width + WINDOW_WIDTH as u32 / 2) / WINDOW_WIDTH as u32;
         ui.brand_icon = load_bitmap(include_bytes!("../assets/logo.png"), (logo_side, logo_side))?
             .copy_as_icon();
         ui.window.set_icon(Some(&ui.brand_icon));
         nwg::ImageFrame::builder()
             .parent(&ui.window)
-            .position((58, 52))
-            .size((34, 34))
+            .position((54, 48))
+            .size((42, 42))
             .icon(Some(&ui.brand_icon))
             .build(&mut ui.logo)?;
 
@@ -171,15 +192,15 @@ impl Desktop {
             .font(Some(&ui.medium))
             .parent(&ui.window)
             .text("+  Add files")
-            .position((56, 256))
-            .size((124, 46))
+            .position((56, 259))
+            .size((124, 40))
             .build(&mut ui.add)?;
         nwg::Button::builder()
             .font(Some(&ui.medium))
             .parent(&ui.window)
             .text("Remove")
-            .position((190, 256))
-            .size((108, 46))
+            .position((190, 259))
+            .size((108, 40))
             .build(&mut ui.remove)?;
         nwg::Button::builder()
             .parent(&ui.window)
@@ -189,14 +210,14 @@ impl Desktop {
             .build(&mut ui.priority)?;
         nwg::Button::builder()
             .parent(&ui.window)
-            .text("Phone uploads: Off")
-            .position((535, 381))
-            .size((220, 34))
+            .text("Receive from phone: Off")
+            .position((547, 383))
+            .size((196, 30))
             .build(&mut ui.uploads)?;
         nwg::Button::builder()
             .parent(&ui.window)
-            .position((535, 421))
-            .size((220, 34))
+            .position((547, 423))
+            .size((196, 30))
             .build(&mut ui.inbox)?;
         nwg::ComboBox::builder()
             .parent(&ui.window)
@@ -214,14 +235,13 @@ impl Desktop {
             .font(Some(&ui.medium))
             .parent(&ui.window)
             .text("Start sharing")
-            .position((314, 256))
-            .size((152, 46))
+            .position((314, 259))
+            .size((152, 40))
             .build(&mut ui.toggle)?;
         nwg::ImageFrame::builder()
             .parent(&ui.window)
             .position((QR_X, QR_Y))
             .size((QR_SIDE as i32, QR_SIDE as i32))
-            .background_color(Some([255; 3]))
             .build(&mut ui.qr)?;
         nwg::TextInput::builder()
             .parent(&ui.window)
@@ -253,6 +273,8 @@ impl Desktop {
                 self.stop();
                 nwg::stop_thread_dispatch();
             }
+            nwg::Event::OnButtonClick if handle == self.minimize.handle => self.window.minimize(),
+            nwg::Event::OnButtonClick if handle == self.close.handle => self.window.close(),
             nwg::Event::OnFileDrop if self.session.borrow().is_none() => {
                 self.add_files(data.on_file_drop().files().into_iter().map(PathBuf::from));
             }
@@ -292,7 +314,7 @@ impl Desktop {
                     let allow = !self.allow_uploads.get();
                     self.allow_uploads.set(allow);
                     self.status.set_text(if allow {
-                        "Anyone with the active link can send files to this PC."
+                        "Click Start sharing. Anyone with that link can send you files."
                     } else {
                         IDLE
                     });
@@ -382,7 +404,7 @@ impl Desktop {
             }
         }
         drop(files);
-        self.update_files(selected);
+        self.update_files(selected.or_else(|| (!self.files.borrow().is_empty()).then_some(0)));
         if skipped > 0 {
             self.status.set_text("Some files couldn’t be opened.");
         }
@@ -423,17 +445,20 @@ impl Desktop {
         let selected = self.selected_file();
         self.add.set_enabled(!active);
         self.remove.set_enabled(!active && selected.is_some());
-        self.priority.set_visible(!active && selected.is_some());
+        self.priority.set_visible(true);
+        self.priority.set_enabled(!active && selected.is_some());
         if let Some(index) = selected {
             self.priority.set_text(&format!(
                 "Priority: {}",
                 self.files.borrow()[index].priority.label()
             ));
+        } else {
+            self.priority.set_text("File priority");
         }
         self.uploads.set_text(if self.allow_uploads.get() {
-            "Phone uploads: On"
+            "Receive from phone: On"
         } else {
-            "Phone uploads: Off"
+            "Receive from phone: Off"
         });
         self.uploads.set_enabled(!active);
         self.inbox.set_visible(self.last_inbox.borrow().is_some());
@@ -464,7 +489,12 @@ impl Desktop {
         self.link.set_visible(active);
         self.copy.set_visible(active);
         self.toggle.set_enabled(
-            active || can_start(self.network.selection().is_some(), count, self.allow_uploads.get()),
+            active
+                || can_start(
+                    self.network.selection().is_some(),
+                    count,
+                    self.allow_uploads.get(),
+                ),
         );
     }
 
@@ -478,8 +508,9 @@ impl Desktop {
         };
         let receive_root = if self.allow_uploads.get() {
             let Some(root) = receive_root() else {
-                self.status
-                    .set_text("Can't find your Windows user folder. Phone uploads were not started.");
+                self.status.set_text(
+                    "Can't find your Windows user folder. Phone uploads were not started.",
+                );
                 return;
             };
             Some(root)
@@ -488,15 +519,11 @@ impl Desktop {
         };
         match Session::start(ip, self.files.borrow().clone(), receive_root.clone()) {
             Ok(session) => {
-                let side =
-                    QR_SIDE * native::client_size(&self.window).0 as usize / WINDOW_WIDTH as usize;
-                let qr_ready = qr_bitmap(&session.url, side)
-                    .map(|bitmap| {
-                        self.qr.set_bitmap(Some(&bitmap));
-                        // ImageFrame releases this handle when the image is cleared.
-                        std::mem::forget(bitmap);
-                    })
-                    .is_ok();
+                // Keep the QR matrix until the native painter renders it directly
+                // over the existing sky artwork at physical-pixel resolution.
+                let qr_code = QrCode::new(session.url.as_bytes()).ok();
+                let qr_ready = qr_code.is_some();
+                self.qr_code.replace(qr_code);
                 self.qr_ready.set(qr_ready);
                 self.status.set_text(if qr_ready {
                     "Scan the QR code with your phone camera."
@@ -507,7 +534,9 @@ impl Desktop {
                 if let (Some(root), Some(dir)) = (receive_root, session.receive_dir()) {
                     // Rust's canonical path has a verbatim prefix on Windows.
                     // Give Explorer the ordinary path to the same session folder.
-                    let path = dir.file_name().map_or_else(|| dir.to_owned(), |name| root.join(name));
+                    let path = dir
+                        .file_name()
+                        .map_or_else(|| dir.to_owned(), |name| root.join(name));
                     self.last_inbox.replace(Some(path));
                     self.show_received_count(0);
                     native::start_inbox_timer(&self.window);
@@ -537,7 +566,7 @@ impl Desktop {
         self.qr_reveal.set(None);
         self.qr.set_position(QR_X, QR_Y);
         self.qr_ready.set(false);
-        self.qr.set_bitmap(None);
+        self.qr_code.replace(None);
         self.link.set_text("");
         self.toggle.set_text("Start sharing");
         self.status.set_text("Sharing stopped.");
@@ -556,7 +585,8 @@ impl Desktop {
 
     fn show_received_count(&self, count: usize) {
         self.received.set(count);
-        self.inbox.set_text(&format!("Open received folder ({count})"));
+        self.inbox
+            .set_text(&format!("Open received folder ({count})"));
     }
 
     fn animate_qr(&self) {
@@ -600,7 +630,9 @@ fn open_folder(path: &Path) -> io::Result<()> {
     if !path.is_absolute() || !path.is_dir() {
         return Err(io::ErrorKind::NotFound.into());
     }
-    Command::new(windows.join("explorer.exe")).arg(path).spawn()?;
+    Command::new(windows.join("explorer.exe"))
+        .arg(path)
+        .spawn()?;
     Ok(())
 }
 
@@ -611,41 +643,109 @@ fn load_bitmap(bytes: &[u8], (width, height): (u32, u32)) -> Result<nwg::Bitmap,
     decoder.resize_image(&frame, [width, height])?.as_bitmap()
 }
 
-fn qr_bitmap(url: &str, side: usize) -> Result<nwg::Bitmap, Box<dyn std::error::Error>> {
-    let code = QrCode::new(url)?;
-    let modules = code.width();
-    let scale = side / (modules + 8);
-    let margin = (side - modules * scale) / 2;
-    let stride = (side * 3).next_multiple_of(4);
-    let mut bmp = vec![255; 54 + stride * side];
-    bmp[..54].fill(0);
-    bmp[..2].copy_from_slice(b"BM");
-    let file_size = bmp.len() as u32;
-    bmp[2..6].copy_from_slice(&file_size.to_le_bytes());
-    bmp[10..14].copy_from_slice(&54u32.to_le_bytes());
-    bmp[14..18].copy_from_slice(&40u32.to_le_bytes());
-    bmp[18..22].copy_from_slice(&(side as i32).to_le_bytes());
-    bmp[22..26].copy_from_slice(&(-(side as i32)).to_le_bytes());
-    bmp[26..28].copy_from_slice(&1u16.to_le_bytes());
-    bmp[28..30].copy_from_slice(&24u16.to_le_bytes());
-    for y in 0..modules {
-        for x in 0..modules {
-            if code[(x, y)] == Color::Dark {
-                for pixel_y in margin + y * scale..margin + (y + 1) * scale {
-                    let start = 54 + pixel_y * stride + 3 * (margin + x * scale);
-                    bmp[start..start + 3 * scale].fill(0);
-                }
-            }
-        }
-    }
-    Ok(nwg::Bitmap::from_bin(&bmp)?)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::share::Priority;
 
+    #[test]
+    fn fixed_desktop_canvas_and_idle_transfer_controls() {
+        use winapi::um::winuser::{
+            GWL_STYLE, GetWindowLongW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos,
+            WS_VISIBLE,
+        };
+
+        // A hidden real Win32 window exercises the same handlers without
+        // opening a preview on the desktop or starting a network session.
+        native::enable_dpi_awareness();
+        nwg::init().unwrap();
+        let app = Desktop::build().unwrap();
+        let dimensions = native::client_size(&app.window);
+        let background =
+            load_bitmap(include_bytes!("../assets/background.jpg"), dimensions).unwrap();
+        let panel = load_bitmap(include_bytes!("../assets/panel.png"), dimensions)
+            .unwrap()
+            .copy_as_icon();
+        let handlers = native::paint_window(&app, &background, &panel).unwrap();
+        app.network.set_collection(vec!["127.0.0.1".to_owned()]);
+        app.network.set_selection(Some(0));
+        app.update_controls();
+
+        // The client fills the window; no white system caption is left above the artwork.
+        use winapi::um::winuser::{
+            ClientToScreen, GetWindowRect, HTCAPTION, SendMessageW, WM_NCHITTEST, WS_CAPTION,
+        };
+        let hwnd = app.window.handle.hwnd().unwrap();
+        let dpi = unsafe { winapi::um::winuser::GetDpiForWindow(hwnd) };
+        assert_ne!(unsafe { winapi::um::winuser::IsProcessDPIAware() }, 0);
+        assert_eq!(dimensions.0, (WINDOW_WIDTH as u32 * dpi + 48) / 96);
+        assert_eq!(dimensions.1, (500 * dpi + 48) / 96);
+        assert_eq!(
+            unsafe { GetWindowLongW(hwnd, GWL_STYLE) } & WS_CAPTION as i32,
+            0
+        );
+        let mut outer = unsafe { std::mem::zeroed() };
+        unsafe { GetWindowRect(hwnd, &mut outer) };
+        assert_eq!(
+            (outer.right - outer.left, outer.bottom - outer.top),
+            (dimensions.0 as i32, dimensions.1 as i32)
+        );
+        let mut pt = winapi::shared::windef::POINT { x: 40, y: 10 };
+        unsafe { ClientToScreen(hwnd, &mut pt) };
+        let packed = ((pt.y as u16 as u32) << 16) | pt.x as u16 as u32;
+        assert_eq!(
+            unsafe { SendMessageW(hwnd, WM_NCHITTEST, 0, packed as isize) },
+            HTCAPTION as isize
+        );
+        assert_eq!(app.minimize.text(), "Minimize");
+        assert_eq!(app.close.text(), "Close");
+        assert_eq!(app.priority.text(), "File priority");
+        assert!(!app.priority.enabled());
+        assert_ne!(
+            unsafe { GetWindowLongW(app.priority.handle.hwnd().unwrap(), GWL_STYLE) }
+                & WS_VISIBLE as i32,
+            0,
+        );
+        assert_eq!(app.uploads.text(), "Receive from phone: Off");
+        assert!(app.uploads.enabled());
+        assert!(!app.toggle.enabled());
+
+        app.on_event(
+            nwg::Event::OnButtonClick,
+            nwg::EventData::NoData,
+            app.uploads.handle,
+        );
+        assert!(app.toggle.enabled());
+        assert_eq!(app.uploads.text(), "Receive from phone: On");
+
+        app.add_files(std::iter::once(env::current_exe().unwrap()));
+        assert!(app.priority.enabled());
+        assert_eq!(app.priority.text(), "Priority: Medium");
+        app.on_event(
+            nwg::Event::OnButtonClick,
+            nwg::EventData::NoData,
+            app.priority.handle,
+        );
+        assert_eq!(app.priority.text(), "Priority: High");
+
+        let resized = unsafe {
+            SetWindowPos(
+                app.window.handle.hwnd().unwrap(),
+                std::ptr::null_mut(),
+                0,
+                0,
+                dimensions.0 as i32 + 600,
+                dimensions.1 as i32 + 400,
+                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOZORDER,
+            )
+        };
+        assert_ne!(resized, 0);
+        assert_eq!(native::client_size(&app.window), dimensions);
+        assert!(app.session.borrow().is_none());
+        for handler in handlers {
+            nwg::unbind_raw_event_handler(&handler).unwrap();
+        }
+    }
     #[test]
     fn receive_only_requires_network_and_explicit_opt_in() {
         assert!(!can_start(true, 0, false));

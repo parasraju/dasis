@@ -4,11 +4,10 @@
 use std::{mem::zeroed, ptr::null_mut};
 
 use native_windows_gui as nwg;
-use winapi::shared::windef::POINT;
 use winapi::um::{
     wingdi::{
-        CreatePen, DC_BRUSH, DeleteObject, GetStockObject, PS_SOLID, Polyline, SelectObject,
-        SetBkMode, SetDCBrushColor, SetTextColor, TRANSPARENT,
+        DC_BRUSH, GetStockObject, SelectObject, SetBkMode, SetDCBrushColor, SetTextColor,
+        TRANSPARENT,
     },
     winuser::{
         BeginPaint, CB_SETITEMHEIGHT, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DrawTextW, EndPaint,
@@ -85,7 +84,7 @@ pub fn install(ui: &super::Desktop) -> Result<nwg::RawEventHandler, nwg::NwgErro
                     rect.left += px(8);
                     rect.right -= px(10);
                     let tint = if focused {
-                        [69, 249, 156]
+                        [225, 226, 220]
                     } else if len == 0 {
                         [177, 187, 182]
                     } else {
@@ -95,22 +94,24 @@ pub fn install(ui: &super::Desktop) -> Result<nwg::RawEventHandler, nwg::NwgErro
                     DrawTextW(dc, label.as_ptr(), label.len() as i32, &mut rect, flags);
                     let x = rect.right - px(6);
                     let y = rect.bottom / 2;
-                    let arrow = [
-                        POINT {
-                            x: x - px(5),
-                            y: y - px(2),
-                        },
-                        POINT { x, y: y + px(3) },
-                        POINT {
-                            x: x + px(5),
-                            y: y - px(2),
-                        },
-                    ];
-                    let pen = CreatePen(PS_SOLID as i32, px(2), super::native::color(tint));
-                    let previous = SelectObject(dc, pen.cast());
-                    Polyline(dc, arrow.as_ptr(), 3);
-                    SelectObject(dc, previous);
-                    DeleteObject(pen.cast());
+                    let size = px(16);
+                    if let Some(mut arrow) = super::paint::Layer::new(dc, size, size) {
+                        let c = size as f32 / 2.;
+                        let scale = size as f32 / 16.;
+                        arrow.line(
+                            (c - 5. * scale, c - 2. * scale),
+                            (c, c + 3. * scale),
+                            1.6 * scale,
+                            tint,
+                        );
+                        arrow.line(
+                            (c, c + 3. * scale),
+                            (c + 5. * scale, c - 2. * scale),
+                            1.6 * scale,
+                            tint,
+                        );
+                        arrow.present(dc, x - size / 2, y - size / 2);
+                    }
                     SelectObject(dc, old);
                     EndPaint(hwnd, &paint);
                     Some(0)

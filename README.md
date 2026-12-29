@@ -4,8 +4,12 @@
   <p>Share files between your Windows PC and your phone over Wi-Fi.</p>
   <p><a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/parasraju/dasis"></a></p>
   <p><a href="https://github.com/parasraju/dasis/releases/latest/download/dasis.exe">Download for Windows x64</a> · <a href="#pc-to-phone">PC to phone</a> · <a href="#phone-to-pc">Phone to PC</a> · <a href="#build-dasis">Build Dasis</a> · <a href="#troubleshoot-a-connection">Troubleshoot a connection</a></p>
-  <img src="assets/desktop.png" width="552" alt="Dasis on Windows with a drop area and buttons to add files and start sharing">
-  <img src="assets/phone.png" width="192" alt="The mobile download page with three sample files and a Download button for each file">
+  <table>
+    <tr><td align="center">
+      <a href="assets/desktop.png"><img src="assets/desktop.png" width="76%" align="top" alt="Dasis on Windows with file priorities and the Receive from phone switch"></a>
+      <a href="assets/phone.png"><img src="assets/phone.png" width="21.95%" align="top" alt="The phone page with priority-ordered downloads and the Send to PC form"></a>
+    </td></tr>
+  </table>
 </div>
 
 Dasis runs on Windows 11 and uses your phone's browser. Connect both devices to the same trusted Wi-Fi network. You don't need an account or a phone app.
@@ -13,14 +17,14 @@ Dasis runs on Windows 11 and uses your phone's browser. Connect both devices to 
 ## PC to phone
 
 1. Open `dasis.exe`. Drop files into the window or click **Add files**.
-2. To put a file first, select its row and click **Priority** until it shows **High**. New files start at **Medium**. Files appear in High, Medium, Low order; ties keep the order you added them.
+2. To put a file first, select its row and click the **Priority** button until it shows **Priority: High**. New files start at **Medium**. Files appear in High, Medium, Low order; ties keep the order you added them.
 3. Click **Start sharing**. If Windows Firewall asks, allow access on your private network only.
-4. Scan the QR code with your phone camera or open the session link in your browser. On an iPhone, tap **Download** beside a file in Safari or tap **Download next** to request the next file in priority order that you have not yet requested on this page. Requests are tracked, not download completion; check the downloaded files in the browser or Files app. Nothing downloads automatically.
+4. Scan the QR code with your phone camera or open the session link in your browser. On an iPhone, tap the mascot **Download** button beside a file in Safari or tap **Download next** to request the next file in priority order that you have not yet requested on this page. Requests are tracked, not download completion; check the downloaded files in the browser or Files app. Nothing downloads automatically.
 5. Click **Stop sharing** or close Dasis when you're done.
 
 ## Phone to PC
 
-1. On the PC, click **Phone uploads: Off** to turn it **On**, then **Start sharing**. You don't need to add a PC file unless you also want to share one.
+1. On the PC, click **Receive from phone: Off** to turn it **On**, then **Start sharing**. You don't need to add a PC file unless you also want to share one.
 2. Open the QR link on your phone. Under **Send to PC**, choose your files. Set each file's priority if needed, tap **Send files**, and keep the page open. The phone sends one file at a time, High first; ties keep selection order.
 3. On the PC, click **Open received folder**. Each session has its own folder under `%USERPROFILE%\Dasis Received`. If two files have the same name, both are kept. Stopping the session keeps completed files and turns phone uploads off again.
 
@@ -52,7 +56,7 @@ Launch `target\release\dasis.exe`. You can move the executable to another folder
 
 ## UI assets
 
-The desktop app embeds the PNG assets at build time. After editing `assets/panel.svg`, export it as a transparent 1600 × 1000 PNG named `panel.png`. Keep the field outlines aligned with the 800 × 500 layout in `src/desktop.rs`. Export `assets/icon.svg` as `logo.png` at 192 × 192.
+The desktop app embeds the PNG assets at build time. After editing `assets/panel.svg`, export it as a transparent 1600 × 1000 PNG named `panel.png`. Keep the field outlines aligned with the 800 × 500 layout in `src/desktop.rs`. The Windows and phone interfaces share the mascot-face icon in `assets/logo.png`.
 
 The Windows controls adapt the [shadcn/ui](https://ui.shadcn.com/) Select, Input and Button designs to Rust with native keyboard and clipboard support. See the [MIT license](licenses/shadcn.txt).
 
